@@ -113,7 +113,7 @@
     let isAnimating = false;
     let cameraActive = false;
 
-    let scene, camera, renderer, rootGroup, holoGroup, textGroup, logoGroup, tunnelGroup, crystalMesh, beamMesh;
+    let scene, camera, renderer, screenFrameGroup, tunnelGroup, popGroup, textGroup, logoGroup, crystalMesh, beamMesh;
     let targetX = 0, targetY = 0;
     let currentX = 0, currentY = 0;
     let prevFrameData = null;
@@ -148,7 +148,6 @@
       reader.readAsDataURL(file);
     });
 
-    // Reakcija na prst / miš ako kamera nije aktivna ili kad prevučeš po ekranu
     function handlePointerMove(e) {
       if (!uiOverlay.classList.contains('hidden')) return;
       const nx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -205,20 +204,23 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       container.appendChild(renderer.domElement);
 
-      // Glavna grupa koja se zakreće prema pokretu (tunel + snop + kristal + tekst)
-      rootGroup = new THREE.Group();
-      scene.add(rootGroup);
+      // Fiksni okvir u ravni ekrana (z = 0) daje referencu površine stakla
+      screenFrameGroup = new THREE.Group();
+      scene.add(screenFrameGroup);
 
+      // Tunel ide nazad u dubinu (z < 0)
       tunnelGroup = new THREE.Group();
-      rootGroup.add(tunnelGroup);
+      scene.add(tunnelGroup);
 
-      holoGroup = new THREE.Group();
-      rootGroup.add(holoGroup);
+      // Grupa gurnuta NAPRIJED ispred stakla (z > 0) za optičku iluziju izlaska
+      popGroup = new THREE.Group();
+      popGroup.position.z = 2.1;
+      scene.add(popGroup);
 
       textGroup = new THREE.Group();
       logoGroup = new THREE.Group();
-      holoGroup.add(textGroup);
-      holoGroup.add(logoGroup);
+      popGroup.add(textGroup);
+      popGroup.add(logoGroup);
 
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
@@ -231,18 +233,29 @@
     }
 
     function buildSceneContent() {
+      while (screenFrameGroup.children.length > 0) screenFrameGroup.remove(screenFrameGroup.children[0]);
       while (tunnelGroup.children.length > 0) tunnelGroup.remove(tunnelGroup.children[0]);
       while (textGroup.children.length > 0) textGroup.remove(textGroup.children[0]);
       while (logoGroup.children.length > 0) logoGroup.remove(logoGroup.children[0]);
-      if (crystalMesh) holoGroup.remove(crystalMesh);
-      if (beamMesh) rootGroup.remove(beamMesh);
+      if (crystalMesh) popGroup.remove(crystalMesh);
+      if (beamMesh) scene.remove(beamMesh);
 
       const hexColor = new THREE.Color(selectedColor);
+      const w = 3.2, h = 5.2;
 
-      // 1. SVJETLEĆA MREŽA (TUNEL)
-      const lineMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.45 });
-      const w = 3.6, h = 5.8, depth = 6.5;
-      for (let z = 1.2; z >= -depth; z -= 1.1) {
+      // 0. OKVIR U RAVNI EKRANA (z = 0) - stvara granicu stakla ispred kojeg objekti izlaze
+      const frameMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.75 });
+      const frameGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-w, -h, 0), new THREE.Vector3(w, -h, 0),
+        new THREE.Vector3(w, h, 0), new THREE.Vector3(-w, h, 0),
+        new THREE.Vector3(-w, -h, 0)
+      ]);
+      screenFrameGroup.add(new THREE.Line(frameGeo, frameMat));
+
+      // 1. SVJETLEĆA MREŽA (TUNEL u dubinu z <= 0)
+      const lineMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.35 });
+      const depth = 6.5;
+      for (let z = 0; z >= -depth; z -= 1.1) {
         const rectGeo = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(-w, -h, z), new THREE.Vector3(w, -h, z),
           new THREE.Vector3(w, h, z), new THREE.Vector3(-w, h, z),
@@ -252,42 +265,42 @@
       }
       [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([x, y]) => {
         const cornerGeo = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(x, y, 1.2), new THREE.Vector3(x, y, -depth)
+          new THREE.Vector3(x, y, 0), new THREE.Vector3(x, y, -depth)
         ]);
         tunnelGroup.add(new THREE.Line(cornerGeo, lineMat));
       });
 
-      // 2. SNOP SVJETLOSTI IZ DNA EKRANA
-      const beamGeo = new THREE.CylinderGeometry(2.3, 0.65, 5.2, 32, 1, true);
+      // 2. SNOP SVJETLOSTI IZ DNA EKRANA PREMA NAPRIJED
+      const beamGeo = new THREE.CylinderGeometry(2.4, 0.65, 5.5, 32, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
         color: hexColor,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.12,
         side: THREE.DoubleSide,
         depthWrite: false
       });
       beamMesh = new THREE.Mesh(beamGeo, beamMat);
       beamMesh.rotation.x = Math.PI / 2;
-      beamMesh.position.z = -1.2;
-      rootGroup.add(beamMesh);
+      beamMesh.position.z = -0.5;
+      scene.add(beamMesh);
 
-      // 3. ROTIRAJUĆI KRISTAL
-      const crystalGeo = new THREE.OctahedronGeometry(1.2, 0);
+      // 3. ROTIRAJUĆI KRISTAL ISPRED STAKLA
+      const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
       const crystalMat = new THREE.MeshBasicMaterial({
         color: hexColor,
         wireframe: true,
         transparent: true,
-        opacity: 0.75
+        opacity: 0.85
       });
       crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
-      crystalMesh.position.set(0, uploadedImage ? 0.9 : 0.95, 0.5);
-      holoGroup.add(crystalMesh);
+      crystalMesh.position.set(0, uploadedImage ? 0.9 : 0.95, 0.25);
+      popGroup.add(crystalMesh);
 
-      // 4. TEKST
+      // 4. VIŠESLOJNI TEKST GURNUT NAPRIJED
       const txtTex = createTextTexture(textInput.value.trim(), selectedColor);
-      const layers = 5;
+      const layers = 6;
       for (let i = 0; i < layers; i++) {
-        const geo = new THREE.PlaneGeometry(3.2, 0.8);
+        const geo = new THREE.PlaneGeometry(3.1, 0.78);
         const mat = new THREE.MeshBasicMaterial({
           map: txtTex,
           transparent: true,
@@ -296,14 +309,14 @@
           side: THREE.DoubleSide
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.z = 1.3 + i * 0.06;
+        mesh.position.z = 0.55 + i * 0.07;
         textGroup.add(mesh);
       }
 
-      // 5. LOGO
+      // 5. LOGO ISPRED TEKSTA / PORED KRISTALA
       if (uploadedImage) {
         const logoTex = createLogoTexture(uploadedImage, selectedColor);
-        const lGeo = new THREE.PlaneGeometry(1.5, 1.5);
+        const lGeo = new THREE.PlaneGeometry(1.45, 1.45);
         const lMat = new THREE.MeshBasicMaterial({
           map: logoTex,
           transparent: true,
@@ -311,7 +324,7 @@
           side: THREE.DoubleSide
         });
         const lMesh = new THREE.Mesh(lGeo, lMat);
-        lMesh.position.set(0, 0.9, 1.1);
+        lMesh.position.set(0, 0.9, 0.45);
         logoGroup.add(lMesh);
         textGroup.position.y = -0.75;
       } else {
@@ -382,18 +395,29 @@
       currentX += (targetX - currentX) * 0.14;
       currentY += (targetY - currentY) * 0.14;
 
-      // Snažno zakretanje cijelog tunela, kristala i teksta prema pokretu
-      if (rootGroup) {
-        rootGroup.rotation.y = currentX * 0.55;
-        rootGroup.rotation.x = -currentY * 0.55;
+      // Tunel se zakreće u dubini, dok prednja grupa ima veći paralaksni pomak naprijed
+      if (tunnelGroup) {
+        tunnelGroup.rotation.y = currentX * 0.45;
+        tunnelGroup.rotation.x = -currentY * 0.45;
+      }
+
+      if (popGroup) {
+        popGroup.position.x = currentX * 1.15;
+        popGroup.position.y = currentY * 1.15;
+        popGroup.position.z = 2.15 + Math.sin(t * 2.2) * 0.12;
+        popGroup.rotation.y = currentX * 0.65;
+        popGroup.rotation.x = -currentY * 0.65;
+      }
+
+      if (beamMesh) {
+        beamMesh.rotation.y = currentX * 0.45;
+        beamMesh.rotation.x = Math.PI / 2 - currentY * 0.45;
       }
 
       if (crystalMesh) {
         crystalMesh.rotation.y = t * 1.1;
         crystalMesh.rotation.x = t * 0.6;
       }
-
-      holoGroup.position.z = Math.sin(t * 2.2) * 0.08;
 
       renderer.render(scene, camera);
     }
