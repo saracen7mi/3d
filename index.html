@@ -3,61 +3,65 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>3D HoloDisplay - Photon Beam</title>
+  <title>Desktop VR Window Display</title>
   <style>
-    :root { --holo-color: #00f3ff; }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0; overflow: hidden; background-color: #000;
-      font-family: 'Segoe UI', Roboto, sans-serif; color: var(--holo-color);
+      margin: 0;
+      overflow: hidden;
+      background-color: #05070a;
+      font-family: 'Segoe UI', Roboto, sans-serif;
+      color: #e6f1ff;
     }
-    #canvas-container { width: 100vw; height: 100vh; display: block; }
-    #ui-overlay {
-      position: fixed; inset: 0;
-      display: flex; flex-direction: column; justify-content: center; align-items: center;
-      background: rgba(0, 5, 10, 0.94); backdrop-filter: blur(10px);
-      z-index: 20; padding: 20px; transition: opacity 0.35s ease;
+    #canvas-container {
+      width: 100vw;
+      height: 100vh;
+      display: block;
     }
-    #ui-overlay.hidden { opacity: 0; pointer-events: none; }
-    .panel-box {
-      width: 100%; max-width: 380px; border: 1px solid var(--holo-color);
-      border-radius: 18px; padding: 24px; background: rgba(0, 15, 25, 0.92);
-      box-shadow: 0 0 40px rgba(0, 243, 255, 0.2); text-align: center;
+    #hud {
+      position: fixed;
+      bottom: 12px;
+      left: 14px;
+      font-size: 12px;
+      color: rgba(230, 241, 255, 0.7);
+      pointer-events: none;
+      z-index: 10;
     }
-    h2 { margin: 0 0 6px 0; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; }
-    p.subtitle { margin: 0 0 18px 0; font-size: 13px; color: #aaa; line-height: 1.4; }
-    .control-group { margin-bottom: 16px; text-align: left; }
-    label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; color: #ccc; }
-    input[type="text"] {
-      width: 100%; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--holo-color);
-      color: #fff; padding: 12px; font-size: 16px; border-radius: 8px; outline: none; text-align: center;
+    #hint {
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      font-size: 11px;
+      color: rgba(230, 241, 255, 0.45);
+      pointer-events: none;
+      z-index: 10;
+      text-align: right;
     }
-    .file-upload-btn {
-      display: block; width: 100%; padding: 10px; background: rgba(255, 255, 255, 0.05);
-      border: 1px dashed var(--holo-color); border-radius: 8px; color: #fff;
-      text-align: center; font-size: 14px; cursor: pointer;
+    #start-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 10, 0.92);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
     }
-    input[type="file"] { display: none; }
-    .color-picker { display: flex; justify-content: space-between; gap: 10px; }
-    .color-dot {
-      width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
-      transition: transform 0.2s;
+    #start-overlay.hidden {
+      display: none;
     }
-    .color-dot.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 15px currentColor; }
-    #start-btn {
-      width: 100%; margin-top: 10px; background: var(--holo-color); color: #000;
-      border: none; padding: 15px; font-size: 15px; font-weight: bold; letter-spacing: 1px;
-      border-radius: 30px; cursor: pointer; box-shadow: 0 0 25px var(--holo-color); text-transform: uppercase;
-    }
-    #video-feed, #light-canvas { display: none; }
-    #hud-status {
-      position: fixed; bottom: 12px; left: 15px; font-size: 11px;
-      color: rgba(255, 255, 255, 0.55); pointer-events: none; z-index: 5;
-    }
-    #sensor-badges {
-      position: fixed; top: 12px; right: 15px; font-size: 10px;
-      color: rgba(255, 255, 255, 0.45); pointer-events: none; z-index: 5;
-      text-align: right; letter-spacing: 0.5px;
+    button {
+      background: #00e5ff;
+      color: #000;
+      border: none;
+      padding: 14px 28px;
+      font-size: 15px;
+      font-weight: 700;
+      border-radius: 999px;
+      cursor: pointer;
+      margin-top: 16px;
     }
   </style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -68,158 +72,65 @@
 </head>
 <body>
 
-  <div id="ui-overlay">
-    <div class="panel-box">
-      <h2>Photon HoloDisplay</h2>
-      <p class="subtitle">Svjetlosni snop i lebdeće čestice koje reaguju na svjetlo, kameru i žiroskop.</p>
-
-      <div class="control-group">
-        <label>Tekst holograma</label>
-        <input type="text" id="holo-text-input" value="HOLOGRAM" maxlength="12">
-      </div>
-
-      <div class="control-group">
-        <label>Logo / Slika (opcionalno)</label>
-        <label class="file-upload-btn" for="logo-upload" id="file-label">+ Izaberi sliku sa telefona</label>
-        <input type="file" id="logo-upload" accept="image/*">
-      </div>
-
-      <div class="control-group">
-        <label>Boja snopa</label>
-        <div class="color-picker">
-          <div class="color-dot active" data-color="#00f3ff" style="background:#00f3ff; color:#00f3ff;"></div>
-          <div class="color-dot" data-color="#00ff66" style="background:#00ff66; color:#00ff66;"></div>
-          <div class="color-dot" data-color="#ffaa00" style="background:#ffaa00; color:#ffaa00;"></div>
-          <div class="color-dot" data-color="#ff2a55" style="background:#ff2a55; color:#ff2a55;"></div>
-          <div class="color-dot" data-color="#b829ff" style="background:#b829ff; color:#b829ff;"></div>
-        </div>
-      </div>
-
-      <button id="start-btn">POKRENI SNOP</button>
-    </div>
+  <div id="start-overlay">
+    <h2 style="margin:0 0 8px 0;">VR Window Display</h2>
+    <p style="margin:0; max-width:340px; font-size:13px; color:#aab8c8; line-height:1.45;">
+      Prozor u 3D sobu po principu off-axis head-trackinga. Pomjeraj glavu ili prevlači prstom po ekranu.
+    </p>
+    <button id="start-btn">POKRENI</button>
   </div>
 
-  <video id="video-feed" autoplay playsinline muted></video>
-  <canvas id="light-canvas" width="32" height="24"></canvas>
-  <div id="sensor-badges">CAM: OFF | GYRO: OFF | LUX: 0%</div>
-  <div id="hud-status">Dodirni ekran za postavke</div>
+  <video id="video-feed" autoplay playsinline muted style="display:none;"></video>
+  <div id="hint">Zatvori jedno oko • Prevlači prstom ili pomjeraj glavu</div>
+  <div id="hud">Spremno</div>
   <div id="canvas-container"></div>
 
   <script>
-    const uiOverlay = document.getElementById('ui-overlay');
+    const startOverlay = document.getElementById('start-overlay');
     const startBtn = document.getElementById('start-btn');
-    const textInput = document.getElementById('holo-text-input');
-    const logoUpload = document.getElementById('logo-upload');
-    const fileLabel = document.getElementById('file-label');
-    const colorDots = document.querySelectorAll('.color-dot');
-    const statusDiv = document.getElementById('hud-status');
-    const sensorBadges = document.getElementById('sensor-badges');
     const videoElement = document.getElementById('video-feed');
-    const lightCanvas = document.getElementById('light-canvas');
-    const lightCtx = lightCanvas.getContext('2d');
+    const hud = document.getElementById('hud');
+    const container = document.getElementById('canvas-container');
 
-    let selectedColor = '#00f3ff';
-    let uploadedImage = null;
-    let isInitialized = false;
+    // Dimenzije fizičkog "prozora" (ekrana) u svjetskim jedinicama na z = 0
+    const WIN_W = 3.2;
+    const WIN_H = 5.4;
 
+    let scene, camera, renderer, roomGroup;
     let faceDetector = null;
-    let camActive = false;
-    let gyroActive = false;
     let lastVideoTime = -1;
     let lastFaceTime = 0;
 
-    let lightLevel = 0.25;
-    let smoothLight = 0.25;
-
-    let camX = 0, camY = 0, camZ = 6.5;
-    let gyroX = 0, gyroY = 0;
-    let baseBeta = null, baseGamma = null;
+    // Pozicija oka/glave ispred ekrana (z > 0)
+    let eyeX = 0, eyeY = 0, eyeZ = 6.5;
     let smoothX = 0, smoothY = 0, smoothZ = 6.5;
+    let isDragging = false;
 
-    let scene, camera, renderer;
-    let chamberGroup, holoGroup, textGroup, logoMesh, coneMat, beamCoreMat, dustPoints, dustBasePos;
-
-    const WIN_W = 2.6;
-    const WIN_H = 4.6;
-
-    colorDots.forEach(dot => {
-      dot.addEventListener('click', () => {
-        colorDots.forEach(d => d.classList.remove('active'));
-        dot.classList.add('active');
-        selectedColor = dot.getAttribute('data-color');
-        document.documentElement.style.setProperty('--holo-color', selectedColor);
-        if (isInitialized) buildScene();
-      });
-    });
-
-    textInput.addEventListener('input', () => {
-      if (isInitialized) buildScene();
-    });
-
-    logoUpload.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      fileLabel.innerText = "✓ " + file.name.substring(0, 18);
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          uploadedImage = img;
-          if (isInitialized) buildScene();
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    function updateBadges() {
-      const luxPct = Math.round(smoothLight * 100);
-      sensorBadges.innerText = `CAM: ${camActive ? 'ON' : 'OFF'} | GYRO: ${gyroActive ? 'ON' : 'OFF'} | LUX: ${luxPct}%`;
-    }
-
-    function createTextTexture(text, color) {
+    function createTargetTexture() {
       const canvas = document.createElement('canvas');
-      canvas.width = 1024;
+      canvas.width = 256;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const label = (text || 'HOLOGRAM').toUpperCase();
-      const fontSize = label.length > 9 ? 82 : (label.length > 6 ? 98 : 115);
-      ctx.font = `900 ${fontSize}px "Segoe UI", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 32;
-      ctx.fillStyle = '#ffffff';
-      ctx.fillText(label, 512, 128);
-
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = color;
-      ctx.fillText(label, 512, 128);
-
+      const radii = [120, 96, 72, 48, 24];
+      radii.forEach((r, i) => {
+        ctx.beginPath();
+        ctx.arc(128, 128, r, 0, Math.PI * 2);
+        ctx.fillStyle = i % 2 === 0 ? '#00e5ff' : '#ffffff';
+        ctx.fill();
+      });
       return new THREE.CanvasTexture(canvas);
     }
 
-    function createLogoTexture(img, color) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 25;
-      const scale = Math.min(380 / img.width, 380 / img.height);
-      const w = img.width * scale;
-      const h = img.height * scale;
-      ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
-      return new THREE.CanvasTexture(canvas);
-    }
-
-    function init3D() {
-      const container = document.getElementById('canvas-container');
+    function initScene() {
       scene = new THREE.Scene();
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambient);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight.position.set(3, 5, 8);
+      scene.add(dirLight);
+
       camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
 
       renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -227,292 +138,174 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       container.appendChild(renderer.domElement);
 
-      chamberGroup = new THREE.Group();
-      holoGroup = new THREE.Group();
-      scene.add(chamberGroup);
-      scene.add(holoGroup);
+      roomGroup = new THREE.Group();
+      scene.add(roomGroup);
 
-      window.addEventListener('touchmove', (e) => {
-        if (e.touches.length > 0 && Date.now() - lastFaceTime > 1500) {
-          const t = e.touches[0];
-          camX = ((t.clientX / window.innerWidth) - 0.5) * 6.5;
-          camY = (0.5 - (t.clientY / window.innerHeight)) * 8.5;
-        }
+      const depth = 8.0;
+      const gridMat = new THREE.LineBasicMaterial({ color: 0x1d4ed8, transparent: true, opacity: 0.55 });
+      const frameMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.85 });
+
+      // Okvir samog prozora na z = 0
+      const winFrame = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-WIN_W, -WIN_H, 0),
+        new THREE.Vector3(WIN_W, -WIN_H, 0),
+        new THREE.Vector3(WIN_W, WIN_H, 0),
+        new THREE.Vector3(-WIN_W, WIN_H, 0),
+        new THREE.Vector3(-WIN_W, -WIN_H, 0)
+      ]);
+      roomGroup.add(new THREE.Line(winFrame, frameMat));
+
+      // "Soba" iza prozora (z od 0 do -8)
+      for (let z = -1.0; z >= -depth; z -= 1.0) {
+        const rect = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-WIN_W, -WIN_H, z),
+          new THREE.Vector3(WIN_W, -WIN_H, z),
+          new THREE.Vector3(WIN_W, WIN_H, z),
+          new THREE.Vector3(-WIN_W, WIN_H, z),
+          new THREE.Vector3(-WIN_W, -WIN_H, z)
+        ]);
+        roomGroup.add(new THREE.Line(rect, gridMat));
+      }
+
+      [[-WIN_W, -WIN_H], [WIN_W, -WIN_H], [WIN_W, WIN_H], [-WIN_W, WIN_H]].forEach(([x, y]) => {
+        const edge = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(x, y, 0),
+          new THREE.Vector3(x, y, -depth)
+        ]);
+        roomGroup.add(new THREE.Line(edge, gridMat));
+      });
+
+      // Mete na nosačima: neke duboko u sobi, neke prolaze ispred stakla (z > 0)
+      const targetTex = createTargetTexture();
+      const targetMat = new THREE.MeshBasicMaterial({ map: targetTex, side: THREE.DoubleSide });
+      const rodMat = new THREE.MeshBasicMaterial({ color: 0x94a3b8 });
+
+      const items = [
+        { x: -1.4, y: 2.2, zBack: -depth, zFront: 1.8, r: 0.55 },
+        { x:  1.4, y: 1.6, zBack: -depth, zFront: 1.2, r: 0.48 },
+        { x: -1.2, y: -2.0, zBack: -depth, zFront: 1.5, r: 0.52 },
+        { x:  1.3, y: -2.4, zBack: -depth, zFront: 2.1, r: 0.60 },
+        { x:  0.0, y: 0.2, zBack: -depth, zFront: 0.9, r: 0.45 }
+      ];
+
+      items.forEach(it => {
+        const len = it.zFront - it.zBack;
+        const rodGeo = new THREE.CylinderGeometry(0.025, 0.025, len, 8);
+        const rod = new THREE.Mesh(rodGeo, rodMat);
+        rod.rotation.x = Math.PI / 2;
+        rod.position.set(it.x, it.y, it.zBack + len / 2);
+        roomGroup.add(rod);
+
+        const disc = new THREE.Mesh(new THREE.CircleGeometry(it.r, 32), targetMat);
+        disc.position.set(it.x, it.y, it.zFront);
+        roomGroup.add(disc);
       });
 
       window.addEventListener('resize', () => {
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
 
-      isInitialized = true;
-      buildScene();
-    }
-
-    function buildScene() {
-      while (chamberGroup.children.length > 0) chamberGroup.remove(chamberGroup.children[0]);
-      while (holoGroup.children.length > 0) holoGroup.remove(holoGroup.children[0]);
-
-      const hexColor = new THREE.Color(selectedColor);
-      const depth = 6.5;
-
-      // Mreža dubine
-      const wallMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.25 });
-      for (let z = 0; z >= -depth; z -= 1.3) {
-        const rect = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-WIN_W, -WIN_H, z), new THREE.Vector3(WIN_W, -WIN_H, z),
-          new THREE.Vector3(WIN_W, WIN_H, z), new THREE.Vector3(-WIN_W, WIN_H, z),
-          new THREE.Vector3(-WIN_W, -WIN_H, z)
-        ]);
-        chamberGroup.add(new THREE.Line(rect, wallMat));
-      }
-
-      // Foton snop (spoljašnja kupa + unutrašnje jezgro)
-      const coneGeo = new THREE.CylinderGeometry(2.3, 0.35, depth + 1.0, 36, 1, true);
-      coneMat = new THREE.MeshBasicMaterial({
-        color: hexColor, transparent: true, opacity: 0.10, side: THREE.DoubleSide,
-        depthWrite: false, blending: THREE.AdditiveBlending
+      // Direktno prevlačenje prstom / mišem za ručnu provjeru off-axis ugla
+      container.addEventListener('pointerdown', () => { isDragging = true; });
+      window.addEventListener('pointerup', () => { isDragging = false; });
+      window.addEventListener('pointermove', (e) => {
+        if (!isDragging && e.pointerType !== 'mouse') return;
+        const nx = (e.clientX / window.innerWidth) * 2 - 1;
+        const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+        eyeX = nx * 4.5;
+        eyeY = ny * 6.5;
       });
-      const cone = new THREE.Mesh(coneGeo, coneMat);
-      cone.rotation.x = Math.PI / 2;
-      cone.position.z = -depth / 2 + 0.4;
-      chamberGroup.add(cone);
-
-      const coreGeo = new THREE.CylinderGeometry(1.1, 0.15, depth + 1.0, 24, 1, true);
-      beamCoreMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff, transparent: true, opacity: 0.06, side: THREE.DoubleSide,
-        depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      const beamCore = new THREE.Mesh(coreGeo, beamCoreMat);
-      beamCore.rotation.x = Math.PI / 2;
-      beamCore.position.z = -depth / 2 + 0.4;
-      chamberGroup.add(beamCore);
-
-      // Čestice u snopu ("prašina u sunčevom zraku")
-      const count = 240;
-      const pos = new Float32Array(count * 3);
-      dustBasePos = new Float32Array(count * 3);
-      for (let i = 0; i < count * 3; i += 3) {
-        const x = (Math.random() - 0.5) * (WIN_W * 1.9);
-        const y = (Math.random() - 0.5) * (WIN_H * 1.9);
-        const z = (Math.random() * (depth + 1.2)) - depth;
-        pos[i] = dustBasePos[i] = x;
-        pos[i + 1] = dustBasePos[i + 1] = y;
-        pos[i + 2] = dustBasePos[i + 2] = z;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      dustPoints = new THREE.Points(pGeo, new THREE.PointsMaterial({
-        color: 0xffffff, size: 0.065, transparent: true, opacity: 0.75,
-        blending: THREE.AdditiveBlending, depthWrite: false
-      }));
-      chamberGroup.add(dustPoints);
-
-      // Logo (ako je odabran)
-      if (uploadedImage) {
-        const lTex = createLogoTexture(uploadedImage, selectedColor);
-        logoMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.6, 1.6),
-          new THREE.MeshBasicMaterial({ map: lTex, transparent: true, depthWrite: false, side: THREE.DoubleSide })
-        );
-        logoMesh.position.set(0, 0.75, 0.75);
-        holoGroup.add(logoMesh);
-      } else {
-        logoMesh = null;
-      }
-
-      // Višeslojni 3D tekst u snopu
-      textGroup = new THREE.Group();
-      const textTex = createTextTexture(textInput.value.trim(), selectedColor);
-      const planeGeo = new THREE.PlaneGeometry(3.6, 0.9);
-      const layerCount = 7;
-      for (let i = 0; i < layerCount; i++) {
-        const isFront = i === layerCount - 1;
-        const mat = new THREE.MeshBasicMaterial({
-          map: textTex, transparent: true, opacity: isFront ? 1.0 : 0.16,
-          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
-        });
-        const layer = new THREE.Mesh(planeGeo, mat);
-        layer.position.z = 0.8 + (i * 0.05);
-        textGroup.add(layer);
-      }
-      textGroup.position.y = uploadedImage ? -0.85 : 0;
-      holoGroup.add(textGroup);
     }
 
-    function sampleLightFromCamera() {
-      if (!camActive || videoElement.readyState < 2) return;
-      lightCtx.drawImage(videoElement, 0, 0, lightCanvas.width, lightCanvas.height);
-      const data = lightCtx.getImageData(0, 0, lightCanvas.width, lightCanvas.height).data;
-      let sum = 0;
-      for (let i = 0; i < data.length; i += 4) {
-        sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
-      }
-      const avg = sum / (data.length / 4) / 255;
-      lightLevel = Math.max(0.1, Math.min(1.0, avg * 1.4));
-    }
-
-    function updateOffAxisCamera(eyeX, eyeY, eyeZ) {
-      const near = 0.5;
+    // Off-axis projekciona matrica: ravan z = 0 ostaje nepomični prozor
+    function updateOffAxisProjection(x, y, z) {
+      const near = 0.2;
       const far = 100.0;
-      const dist = Math.max(2.5, eyeZ);
+      const dist = Math.max(2.5, z);
 
-      const left = (-WIN_W - eyeX) * near / dist;
-      const right = (WIN_W - eyeX) * near / dist;
-      const bottom = (-WIN_H - eyeY) * near / dist;
-      const top = (WIN_H - eyeY) * near / dist;
+      const left = (-WIN_W - x) * near / dist;
+      const right = (WIN_W - x) * near / dist;
+      const bottom = (-WIN_H - y) * near / dist;
+      const top = (WIN_H - y) * near / dist;
 
-      camera.position.set(eyeX, eyeY, dist);
+      camera.position.set(x, y, dist);
       camera.rotation.set(0, 0, 0);
       camera.projectionMatrix.makePerspective(left, right, top, bottom, near, far);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
 
-    async function initGyroscope() {
+    async function initCameraAndDetector() {
       try {
-        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const perm = await DeviceOrientationEvent.requestPermission();
-          if (perm !== 'granted') return;
-        }
-        window.addEventListener('deviceorientation', (e) => {
-          if (e.beta === null || e.gamma === null) return;
-          if (baseBeta === null) {
-            baseBeta = e.beta;
-            baseGamma = e.gamma;
-          }
-          gyroActive = true;
-          const dGamma = Math.max(-35, Math.min(35, e.gamma - baseGamma));
-          const dBeta = Math.max(-35, Math.min(35, e.beta - baseBeta));
-          gyroX = (dGamma / 35) * 4.5;
-          gyroY = -(dBeta / 35) * 5.5;
-        });
-      } catch (err) {}
-    }
-
-    async function initFaceDetection() {
-      try {
-        statusDiv.innerText = "Pokrećem svjetlosni senzor, kameru i žiroskop...";
-        const vision = await window.MPVision.FilesetResolver.forVisionTasks(
-          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
-        );
-        faceDetector = await window.MPVision.FaceDetector.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
-            delegate: "GPU"
-          },
-          runningMode: "VIDEO"
-        });
-
+        hud.innerText = "Pokrećem kameru...";
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
         });
         videoElement.srcObject = stream;
         await videoElement.play();
-        camActive = true;
-        statusDiv.innerText = "Snop aktivan — usmjeri svjetlo ili pomjeri glavu";
-      } catch (err) {
-        statusDiv.innerText = "Kamera blokirana — koristi se žiroskop / dodir";
-      }
-    }
 
-    function detectFaceLoop() {
-      if (faceDetector && videoElement.readyState >= 2 && videoElement.currentTime !== lastVideoTime) {
-        lastVideoTime = videoElement.currentTime;
-        const result = faceDetector.detectForVideo(videoElement, performance.now());
-        if (result.detections && result.detections.length > 0) {
-          let best = result.detections[0];
-          let maxArea = 0;
-          result.detections.forEach(d => {
-            const area = d.boundingBox.width * d.boundingBox.height;
-            if (area > maxArea) { maxArea = area; best = d; }
+        if (window.MPVision) {
+          const vision = await window.MPVision.FilesetResolver.forVisionTasks(
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
+          );
+          faceDetector = await window.MPVision.FaceDetector.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+              delegate: "GPU"
+            },
+            runningMode: "VIDEO"
           });
-          const vw = videoElement.videoWidth || 640;
-          const vh = videoElement.videoHeight || 480;
-          const cx = (best.boundingBox.originX + best.boundingBox.width / 2) / vw;
-          const cy = (best.boundingBox.originY + best.boundingBox.height / 2) / vh;
-          const faceRatio = best.boundingBox.width / vw;
-          camX = (0.5 - cx) * 7.5;
-          camY = (0.5 - cy) * 9.0;
-          camZ = Math.max(4.2, Math.min(9.0, 1.5 / Math.max(0.08, faceRatio)));
-          lastFaceTime = Date.now();
+          hud.innerText = "Head-Tracking aktivan";
+        } else {
+          hud.innerText = "Kamera aktivna (bez AI modela) — prevlači prstom";
         }
+      } catch (err) {
+        hud.innerText = "Kamera nije dostupna — prevlači prstom po ekranu";
       }
     }
 
-    function animate() {
-      requestAnimationFrame(animate);
-      detectFaceLoop();
-      sampleLightFromCamera();
+    function updateFacePosition() {
+      if (!faceDetector || videoElement.readyState < 2 || isDragging) return;
+      if (videoElement.currentTime === lastVideoTime) return;
+      lastVideoTime = videoElement.currentTime;
 
-      const time = Date.now() * 0.002;
-      smoothLight += (lightLevel - smoothLight) * 0.08;
-      updateBadges();
+      const res = faceDetector.detectForVideo(videoElement, performance.now());
+      if (res.detections && res.detections.length > 0) {
+        const box = res.detections[0].boundingBox;
+        const vw = videoElement.videoWidth || 640;
+        const vh = videoElement.videoHeight || 480;
 
-      if (coneMat) coneMat.opacity = 0.06 + smoothLight * 0.18;
-      if (beamCoreMat) beamCoreMat.opacity = 0.03 + smoothLight * 0.12;
-      if (dustPoints) dustPoints.material.opacity = 0.4 + smoothLight * 0.55;
+        const cx = (box.originX + box.width / 2) / vw;
+        const cy = (box.originY + box.height / 2) / vh;
+        const ratio = box.width / vw;
 
-      // Lebdenje čestica u snopu
-      if (dustPoints && dustBasePos) {
-        const arr = dustPoints.geometry.attributes.position.array;
-        const speedFactor = 0.6 + smoothLight * 1.8;
-        for (let i = 0; i < arr.length; i += 3) {
-          arr[i] = dustBasePos[i] + Math.sin(time * speedFactor + i) * 0.18;
-          arr[i + 1] = dustBasePos[i + 1] + Math.cos(time * 0.8 * speedFactor + i) * 0.18;
-          arr[i + 2] = dustBasePos[i + 2] + Math.sin(time * 0.5 * speedFactor + i) * 0.25;
-        }
-        dustPoints.geometry.attributes.position.needsUpdate = true;
+        eyeX = (0.5 - cx) * 6.5;
+        eyeY = (0.5 - cy) * 8.5;
+        eyeZ = Math.max(3.5, Math.min(9.0, 1.4 / Math.max(0.08, ratio)));
+        lastFaceTime = Date.now();
+        hud.innerText = "Lice praćeno";
+      } else if (Date.now() - lastFaceTime > 2000) {
+        hud.innerText = "Pomjeri glavu ili prevlači prstom";
       }
+    }
 
-      let targetX = camX + gyroX * 0.65;
-      let targetY = camY + gyroY * 0.65;
-      let targetZ = camZ;
+    function loop() {
+      requestAnimationFrame(loop);
+      updateFacePosition();
 
-      if (!camActive && !gyroActive) {
-        targetX = Math.sin(time * 0.8) * 1.4;
-        targetY = Math.cos(time * 0.6) * 1.8;
-      }
+      smoothX += (eyeX - smoothX) * 0.14;
+      smoothY += (eyeY - smoothY) * 0.14;
+      smoothZ += (eyeZ - smoothZ) * 0.12;
 
-      smoothX += (targetX - smoothX) * 0.14;
-      smoothY += (targetY - smoothY) * 0.14;
-      smoothZ += (targetZ - smoothZ) * 0.10;
-
-      updateOffAxisCamera(smoothX, smoothY, smoothZ);
-
-      if (holoGroup) {
-        holoGroup.position.x = smoothX * 0.22;
-        holoGroup.position.y = smoothY * 0.22 + Math.sin(time * 1.5) * 0.08;
-        holoGroup.rotation.y = smoothX * 0.06;
-        holoGroup.rotation.x = -smoothY * 0.05;
-      }
-
+      updateOffAxisProjection(smoothX, smoothY, smoothZ);
       renderer.render(scene, camera);
     }
 
     startBtn.addEventListener('click', async () => {
-      uiOverlay.classList.add('hidden');
-      baseBeta = null;
-      baseGamma = null;
-
-      if ('wakeLock' in navigator) {
-        navigator.wakeLock.request('screen').catch(() => {});
-      }
-      if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      }
-
-      await initGyroscope();
-
-      if (!isInitialized) {
-        init3D();
-        animate();
-        await initFaceDetection();
-      } else {
-        buildScene();
-      }
-    });
-
-    document.getElementById('canvas-container').addEventListener('click', () => {
-      uiOverlay.classList.remove('hidden');
+      startOverlay.classList.add('hidden');
+      initScene();
+      loop();
+      await initCameraAndDetector();
     });
   </script>
 </body>
