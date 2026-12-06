@@ -3,176 +3,74 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>3D HoloDisplay Pro</title>
+  <title>3D HoloDisplay Pro V2</title>
   <style>
-    :root {
-      --holo-color: #00f3ff;
-    }
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
+    :root { --holo-color: #00f3ff; }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
-      margin: 0;
-      overflow: hidden;
-      background-color: #000000;
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: var(--holo-color);
+      margin: 0; overflow: hidden; background-color: #000;
+      font-family: 'Segoe UI', Roboto, sans-serif; color: var(--holo-color);
     }
-    #canvas-container {
-      width: 100vw;
-      height: 100vh;
-      display: block;
-    }
-    /* Kontrolni panel */
+    #canvas-container { width: 100vw; height: 100vh; display: block; }
     #ui-overlay {
-      position: fixed;
-      top: 0; left: 0; width: 100%; height: 100%;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background: rgba(0, 5, 10, 0.92);
-      backdrop-filter: blur(8px);
-      z-index: 20;
-      padding: 20px;
-      transition: opacity 0.4s ease;
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      background: rgba(0, 5, 10, 0.92); backdrop-filter: blur(8px);
+      z-index: 20; padding: 20px; transition: opacity 0.3s ease;
     }
-    #ui-overlay.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
+    #ui-overlay.hidden { opacity: 0; pointer-events: none; }
     .panel-box {
-      width: 100%;
-      max-width: 380px;
-      border: 1px solid var(--holo-color);
-      border-radius: 16px;
-      padding: 24px;
-      background: rgba(0, 20, 30, 0.6);
-      box-shadow: 0 0 30px rgba(0, 243, 255, 0.15);
-      text-align: center;
+      width: 100%; max-width: 380px; border: 1px solid var(--holo-color);
+      border-radius: 16px; padding: 24px; background: rgba(0, 15, 25, 0.85);
+      box-shadow: 0 0 35px rgba(0, 243, 255, 0.2); text-align: center;
     }
-    h2 {
-      margin: 0 0 6px 0;
-      font-size: 22px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-    }
-    p.subtitle {
-      margin: 0 0 20px 0;
-      font-size: 13px;
-      color: #aaa;
-    }
-    .control-group {
-      margin-bottom: 16px;
-      text-align: left;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-      margin-bottom: 6px;
-      color: #ccc;
-    }
+    h2 { margin: 0 0 6px 0; font-size: 22px; letter-spacing: 2px; text-transform: uppercase; }
+    p.subtitle { margin: 0 0 20px 0; font-size: 13px; color: #aaa; }
+    .control-group { margin-bottom: 16px; text-align: left; }
+    label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; color: #ccc; }
     input[type="text"] {
-      width: 100%;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--holo-color);
-      color: #fff;
-      padding: 12px;
-      font-size: 16px;
-      border-radius: 8px;
-      outline: none;
-      text-align: center;
+      width: 100%; background: rgba(255, 255, 255, 0.08); border: 1px solid var(--holo-color);
+      color: #fff; padding: 12px; font-size: 16px; border-radius: 8px; outline: none; text-align: center;
     }
     .file-upload-btn {
-      display: block;
-      width: 100%;
-      padding: 10px;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px dashed var(--holo-color);
-      border-radius: 8px;
-      color: #fff;
-      text-align: center;
-      font-size: 14px;
-      cursor: pointer;
+      display: block; width: 100%; padding: 10px; background: rgba(255, 255, 255, 0.05);
+      border: 1px dashed var(--holo-color); border-radius: 8px; color: #fff;
+      text-align: center; font-size: 14px; cursor: pointer;
     }
-    input[type="file"] {
-      display: none;
-    }
-    .color-picker {
-      display: flex;
-      justify-content: space-between;
-      gap: 10px;
-    }
+    input[type="file"] { display: none; }
+    .color-picker { display: flex; justify-content: space-between; gap: 10px; }
     .color-dot {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      border: 2px solid transparent;
-      cursor: pointer;
+      width: 38px; height: 38px; border-radius: 50%; border: 2px solid transparent; cursor: pointer;
       transition: transform 0.2s;
     }
-    .color-dot.active {
-      border-color: #fff;
-      transform: scale(1.15);
-      box-shadow: 0 0 12px currentColor;
-    }
+    .color-dot.active { border-color: #fff; transform: scale(1.15); box-shadow: 0 0 15px currentColor; }
     #start-btn {
-      width: 100%;
-      margin-top: 10px;
-      background: var(--holo-color);
-      color: #000;
-      border: none;
-      padding: 15px;
-      font-size: 16px;
-      font-weight: bold;
-      letter-spacing: 1px;
-      border-radius: 30px;
-      cursor: pointer;
-      box-shadow: 0 0 20px var(--holo-color);
-      text-transform: uppercase;
+      width: 100%; margin-top: 10px; background: var(--holo-color); color: #000;
+      border: none; padding: 15px; font-size: 16px; font-weight: bold; letter-spacing: 1px;
+      border-radius: 30px; cursor: pointer; box-shadow: 0 0 25px var(--holo-color); text-transform: uppercase;
     }
-    #video-feed {
-      display: none;
-    }
+    #video-feed, #motion-canvas { display: none; }
     #hud-status {
-      position: fixed;
-      bottom: 12px;
-      left: 15px;
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.35);
-      pointer-events: none;
-      z-index: 5;
+      position: fixed; bottom: 12px; left: 15px; font-size: 12px;
+      color: rgba(255, 255, 255, 0.55); pointer-events: none; z-index: 5;
     }
     #tap-hint {
-      position: fixed;
-      top: 12px;
-      right: 15px;
-      font-size: 11px;
-      color: rgba(255, 255, 255, 0.3);
-      pointer-events: none;
-      z-index: 5;
+      position: fixed; top: 12px; right: 15px; font-size: 11px;
+      color: rgba(255, 255, 255, 0.35); pointer-events: none; z-index: 5;
     }
   </style>
-  <!-- Three.js i MediaPipe biblioteke -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 </head>
 <body>
 
-  <!-- Kontrolni meni -->
   <div id="ui-overlay">
     <div class="panel-box">
-      <h2>3D HoloDisplay</h2>
-      <p class="subtitle">Spusti telefon ravno na sto za 3D efekat</p>
+      <h2>3D HoloDisplay V2</h2>
+      <p class="subtitle">Duboka 3D iluzija za sto i prolaznike</p>
 
       <div class="control-group">
         <label>Tekst holograma</label>
-        <input type="text" id="holo-text-input" value="DOBRODOŠLI" maxlength="16" placeholder="Unesi tekst...">
+        <input type="text" id="holo-text-input" value="DOBRODOŠLI" maxlength="14">
       </div>
 
       <div class="control-group">
@@ -192,11 +90,12 @@
         </div>
       </div>
 
-      <button id="start-btn">POKRENI PROJEKCIJU</button>
+      <button id="start-btn">POKRENI 3D HOLOGRAM</button>
     </div>
   </div>
 
-  <video id="video-feed" autoplay playsinline></video>
+  <video id="video-feed" autoplay playsinline muted></video>
+  <canvas id="motion-canvas" width="64" height="48"></canvas>
   <div id="tap-hint">Dodirni ekran za postavke</div>
   <div id="hud-status">Spremno</div>
   <div id="canvas-container"></div>
@@ -210,85 +109,82 @@
     const colorDots = document.querySelectorAll('.color-dot');
     const statusDiv = document.getElementById('hud-status');
     const videoElement = document.getElementById('video-feed');
+    const motionCanvas = document.getElementById('motion-canvas');
+    const motionCtx = motionCanvas.getContext('2d');
 
     let selectedColor = '#00f3ff';
     let uploadedImage = null;
     let isInitialized = false;
-    let cameraStarted = false;
+    let isAnimating = false;
+    let cameraActive = false;
 
-    let scene, camera, renderer, holoGroup, textGroup, logoGroup, ring1, ring2, gridHelper, particlesMat, shadowMesh, beamMesh;
+    let scene, camera, renderer, holoGroup, textGroup, logoGroup, tunnelGroup, crystalMesh, beamMesh;
     let targetX = 0, targetY = 0;
     let currentX = 0, currentY = 0;
-    let lastFaceTime = 0;
+    let lastMotionTime = 0;
+    let prevFrameData = null;
 
-    // Promjena boje u meniju i sceni
     colorDots.forEach(dot => {
       dot.addEventListener('click', () => {
         colorDots.forEach(d => d.classList.remove('active'));
         dot.classList.add('active');
         selectedColor = dot.getAttribute('data-color');
         document.documentElement.style.setProperty('--holo-color', selectedColor);
-        if (isInitialized) updateHologramContent();
+        if (isInitialized) buildSceneContent();
       });
     });
 
-    // Učitavanje slike logotipa
+    textInput.addEventListener('input', () => {
+      if (isInitialized) buildSceneContent();
+    });
+
     logoUpload.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      fileLabel.innerText = "✓ " + file.name.substring(0, 20);
+      fileLabel.innerText = "✓ " + file.name.substring(0, 18);
       const reader = new FileReader();
-      reader.onload = (event) => {
+      reader.onload = (ev) => {
         const img = new Image();
         img.onload = () => {
           uploadedImage = img;
-          if (isInitialized) updateHologramContent();
+          if (isInitialized) buildSceneContent();
         };
-        img.src = event.target.result;
+        img.src = ev.target.result;
       };
       reader.readAsDataURL(file);
     });
 
-    // Kreiranje teksture za neonski tekst
     function createTextTexture(text, color) {
       const canvas = document.createElement('canvas');
       canvas.width = 1024;
       canvas.height = 256;
       const ctx = canvas.getContext('2d');
-
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.font = 'bold 105px "Segoe UI", Roboto, sans-serif';
+      ctx.font = '900 105px "Segoe UI", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-
       ctx.shadowColor = color;
       ctx.shadowBlur = 35;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(text.toUpperCase(), canvas.width / 2, canvas.height / 2);
-
-      ctx.shadowBlur = 12;
+      ctx.fillText((text || 'HOLOGRAM').toUpperCase(), 512, 128);
+      ctx.shadowBlur = 10;
       ctx.fillStyle = color;
-      ctx.fillText(text.toUpperCase(), canvas.width / 2, canvas.height / 2);
-
+      ctx.fillText((text || 'HOLOGRAM').toUpperCase(), 512, 128);
       return new THREE.CanvasTexture(canvas);
     }
 
-    // Kreiranje teksture za logo
     function createLogoTexture(img, color) {
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
-
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.shadowColor = color;
       ctx.shadowBlur = 25;
-
-      const scale = Math.min(400 / img.width, 400 / img.height);
+      const scale = Math.min(420 / img.width, 420 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
-
       return new THREE.CanvasTexture(canvas);
     }
 
@@ -296,35 +192,66 @@
       const container = document.getElementById('canvas-container');
       scene = new THREE.Scene();
 
-      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-      camera.position.set(0, 0, 8);
+      camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 0, 7.5);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       container.appendChild(renderer.domElement);
 
-      // Dubinska mreža na dnu ekrana (unutar telefona)
-      gridHelper = new THREE.GridHelper(14, 14, selectedColor, 0x112233);
-      gridHelper.rotation.x = Math.PI / 2;
-      gridHelper.position.z = -2.8;
-      scene.add(gridHelper);
+      tunnelGroup = new THREE.Group();
+      scene.add(tunnelGroup);
 
-      // Sjena na dnu koja daje osjećaj visine
-      const shadowGeo = new THREE.CircleGeometry(1.8, 32);
-      const shadowMat = new THREE.MeshBasicMaterial({
-        color: selectedColor,
-        transparent: true,
-        opacity: 0.15
+      holoGroup = new THREE.Group();
+      scene.add(holoGroup);
+
+      textGroup = new THREE.Group();
+      logoGroup = new THREE.Group();
+      holoGroup.add(textGroup);
+      holoGroup.add(logoGroup);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
       });
-      shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-      shadowMesh.position.z = -2.75;
-      scene.add(shadowMesh);
 
-      // Svjetlosni snop (kupa projekcije od dna ekrana prema gore)
-      const beamGeo = new THREE.CylinderGeometry(1.7, 0.6, 3.8, 32, 1, true);
+      isInitialized = true;
+      buildSceneContent();
+    }
+
+    function buildSceneContent() {
+      while (tunnelGroup.children.length > 0) tunnelGroup.remove(tunnelGroup.children[0]);
+      while (textGroup.children.length > 0) textGroup.remove(textGroup.children[0]);
+      while (logoGroup.children.length > 0) logoGroup.remove(logoGroup.children[0]);
+      if (crystalMesh) holoGroup.remove(crystalMesh);
+      if (beamMesh) scene.remove(beamMesh);
+
+      const hexColor = new THREE.Color(selectedColor);
+
+      // 1. PRAVI 3D TUNEL (referentni zidovi za dubinu)
+      const lineMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.35 });
+      const w = 3.8, h = 6.2, depth = 6;
+      for (let z = 0; z >= -depth; z -= 1.2) {
+        const rectGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(-w, -h, z), new THREE.Vector3(w, -h, z),
+          new THREE.Vector3(w, h, z), new THREE.Vector3(-w, h, z),
+          new THREE.Vector3(-w, -h, z)
+        ]);
+        tunnelGroup.add(new THREE.Line(rectGeo, lineMat));
+      }
+      [[-w, -h], [w, -h], [w, h], [-w, h]].forEach(([x, y]) => {
+        const cornerGeo = new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(x, y, 0), new THREE.Vector3(x, y, -depth)
+        ]);
+        tunnelGroup.add(new THREE.Line(cornerGeo, lineMat));
+      });
+
+      // 2. SVJETLOSNI SNOP (kupa projekcije od dna ekrana prema gore)
+      const beamGeo = new THREE.CylinderGeometry(2.2, 0.7, 4.5, 32, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
-        color: selectedColor,
+        color: hexColor,
         transparent: true,
         opacity: 0.08,
         side: THREE.DoubleSide,
@@ -332,117 +259,39 @@
       });
       beamMesh = new THREE.Mesh(beamGeo, beamMat);
       beamMesh.rotation.x = Math.PI / 2;
-      beamMesh.position.z = -0.8;
+      beamMesh.position.z = -1.2;
       scene.add(beamMesh);
 
-      holoGroup = new THREE.Group();
-      scene.add(holoGroup);
-
-      // Spoljašnji 3D prsten
-      const ring1Geo = new THREE.RingGeometry(1.5, 1.58, 64);
-      const ring1Mat = new THREE.MeshBasicMaterial({
-        color: selectedColor,
-        side: THREE.DoubleSide,
+      // 3. 3D ROTIRAJUĆI KRISTAL / OKTAEDAR U HOLOGRAMU
+      const crystalGeo = new THREE.OctahedronGeometry(1.15, 0);
+      const crystalMat = new THREE.MeshBasicMaterial({
+        color: hexColor,
+        wireframe: true,
         transparent: true,
-        opacity: 0.85
+        opacity: 0.45
       });
-      ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
-      ring1.position.z = 0.4;
-      holoGroup.add(ring1);
+      crystalMesh = new THREE.Mesh(crystalGeo, crystalMat);
+      crystalMesh.position.set(0, uploadedImage ? 0.85 : 0.9, 0.3);
+      holoGroup.add(crystalMesh);
 
-      // Unutrašnji 3D prsten na višoj ravni
-      const ring2Geo = new THREE.RingGeometry(1.2, 1.26, 32, 1, 0, Math.PI * 1.4);
-      const ring2Mat = new THREE.MeshBasicMaterial({
-        color: selectedColor,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.65
-      });
-      ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
-      ring2.position.z = 0.9;
-      holoGroup.add(ring2);
-
-      // Grupa za tekst (lebdi najviše iznad ekrana)
-      textGroup = new THREE.Group();
-      textGroup.position.z = 1.45;
-      holoGroup.add(textGroup);
-
-      // Grupa za logo
-      logoGroup = new THREE.Group();
-      logoGroup.position.z = 1.15;
-      holoGroup.add(logoGroup);
-
-      // Čestice u 3D prostoru po cijeloj dubini
-      const pCount = 120;
-      const pPos = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount * 3; i += 3) {
-        pPos[i] = (Math.random() - 0.5) * 6.5;
-        pPos[i + 1] = (Math.random() - 0.5) * 6.5;
-        pPos[i + 2] = (Math.random() * 4.5) - 2.5;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-      particlesMat = new THREE.PointsMaterial({
-        size: 0.05,
-        color: selectedColor,
-        transparent: true,
-        opacity: 0.7
-      });
-      scene.add(new THREE.Points(pGeo, particlesMat));
-
-      updateHologramContent();
-      isInitialized = true;
-
-      window.addEventListener('resize', () => {
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      animate();
-    }
-
-    function updateHologramContent() {
-      const col = new THREE.Color(selectedColor);
-      ring1.material.color = col;
-      ring2.material.color = col;
-      shadowMesh.material.color = col;
-      beamMesh.material.color = col;
-      particlesMat.color = col;
-
-      scene.remove(gridHelper);
-      gridHelper = new THREE.GridHelper(14, 14, selectedColor, 0x112233);
-      gridHelper.rotation.x = Math.PI / 2;
-      gridHelper.position.z = -2.8;
-      scene.add(gridHelper);
-
-      // Čišćenje starog teksta
-      while (textGroup.children.length > 0) {
-        textGroup.remove(textGroup.children[0]);
-      }
-
-      const txt = textInput.value.trim() || "DOBRODOŠLI";
-      const txtTex = createTextTexture(txt, selectedColor);
-
-      // Višeslojni 3D tekst (daje stvarnu debljinu slovima kada se gleda sa strane)
+      // 4. VIŠESLOJNI 3D TEKST
+      const txtTex = createTextTexture(textInput.value.trim(), selectedColor);
       const layers = 5;
       for (let i = 0; i < layers; i++) {
-        const geo = new THREE.PlaneGeometry(3.4, 0.85);
+        const geo = new THREE.PlaneGeometry(3.2, 0.8);
         const mat = new THREE.MeshBasicMaterial({
           map: txtTex,
           transparent: true,
-          opacity: i === layers - 1 ? 1.0 : 0.25,
+          opacity: i === layers - 1 ? 1.0 : 0.22,
           depthWrite: false,
           side: THREE.DoubleSide
         });
         const mesh = new THREE.Mesh(geo, mat);
-        mesh.position.z = i * 0.05;
+        mesh.position.z = 1.2 + i * 0.06;
         textGroup.add(mesh);
       }
 
-      // Čišćenje starog logotipa
-      while (logoGroup.children.length > 0) {
-        logoGroup.remove(logoGroup.children[0]);
-      }
-
+      // 5. LOGO (ako je izabran)
       if (uploadedImage) {
         const logoTex = createLogoTexture(uploadedImage, selectedColor);
         const lGeo = new THREE.PlaneGeometry(1.5, 1.5);
@@ -453,18 +302,17 @@
           side: THREE.DoubleSide
         });
         const lMesh = new THREE.Mesh(lGeo, lMat);
-        lMesh.position.y = 0.65;
+        lMesh.position.set(0, 0.85, 1.0);
         logoGroup.add(lMesh);
-        textGroup.position.y = -0.65;
+        textGroup.position.y = -0.75;
       } else {
-        textGroup.position.y = 0;
+        textGroup.position.y = -0.35;
       }
     }
 
-    // Off-Axis 3D matrica kamere (stvara iluziju da hologram lebdi iznad stakla ekrana)
     function updateOffAxisProjection(eyeX, eyeY, eyeZ) {
       const aspect = window.innerWidth / window.innerHeight;
-      const screenH = 4.6;
+      const screenH = 5.2;
       const screenW = screenH * aspect;
       const near = 0.5;
       const far = 50.0;
@@ -481,64 +329,83 @@
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
 
-    function initCameraTracking() {
-      if (cameraStarted) return;
-      cameraStarted = true;
-      statusDiv.innerText = "Pokrećem prednju kameru...";
+    // Lagano praćenje pokreta ispred prednje kamere bez eksternih AI modela
+    function sampleCameraMotion() {
+      if (!cameraActive || videoElement.readyState < 2) return;
+      motionCtx.drawImage(videoElement, 0, 0, motionCanvas.width, motionCanvas.height);
+      const frame = motionCtx.getImageData(0, 0, motionCanvas.width, motionCanvas.height).data;
 
-      const faceMesh = new FaceMesh({
-        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`
-      });
+      if (prevFrameData) {
+        let sumX = 0, sumY = 0, weightSum = 0;
+        const w = motionCanvas.width;
+        const h = motionCanvas.height;
 
-      faceMesh.setOptions({
-        maxNumFaces: 1,
-        refineLandmarks: false,
-        minDetectionConfidence: 0.5,
-        minTrackingConfidence: 0.5
-      });
-
-      faceMesh.onResults((results) => {
-        if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
-          const nose = results.multiFaceLandmarks[0][168];
-          // Pojačana osjetljivost kako bi 3D pomak bio snažan na stolu
-          targetX = (0.5 - nose.x) * 7.5;
-          targetY = (0.5 - nose.y) * 7.5;
-          lastFaceTime = Date.now();
-          statusDiv.innerText = "3D praćenje aktivno";
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const idx = (y * w + x) * 4;
+            const diff = Math.abs(frame[idx] - prevFrameData[idx]) +
+                         Math.abs(frame[idx + 1] - prevFrameData[idx + 1]) +
+                         Math.abs(frame[idx + 2] - prevFrameData[idx + 2]);
+            if (diff > 65) {
+              sumX += x * diff;
+              sumY += y * diff;
+              weightSum += diff;
+            }
+          }
         }
-      });
 
-      const cam = new Camera(videoElement, {
-        onFrame: async () => {
-          await faceMesh.send({ image: videoElement });
-        },
-        width: 320,
-        height: 240
-      });
+        if (weightSum > 18000) {
+          const avgX = sumX / weightSum;
+          const avgY = sumY / weightSum;
+          targetX = ((w - avgX) / w - 0.5) * 4.5;
+          targetY = (0.5 - avgY / h) * 4.5;
+          lastMotionTime = performance.now();
+          statusDiv.innerText = "Praćenje pokreta aktivno";
+        }
+      }
+      prevFrameData = new Uint8ClampedArray(frame);
+    }
 
-      cam.start().catch(() => {
-        statusDiv.innerText = "Kamera blokirana (potreban HTTPS)";
-      });
+    async function startCameraIfPossible() {
+      if (cameraActive || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user', width: 320, height: 240 },
+          audio: false
+        });
+        videoElement.srcObject = stream;
+        await videoElement.play();
+        cameraActive = true;
+        statusDiv.innerText = "Kamera uključena — pomjeri glavu ili ruku";
+      } catch (e) {
+        statusDiv.innerText = "Auto 3D mod (kamera nije dozvoljena)";
+      }
     }
 
     function animate() {
       requestAnimationFrame(animate);
       const t = performance.now() * 0.001;
 
-      if (Date.now() - lastFaceTime > 1800) {
-        if (lastFaceTime > 0) statusDiv.innerText = "Nagni se iznad telefona...";
-        targetX = Math.sin(t * 0.9) * 1.1;
-        targetY = Math.cos(t * 0.7) * 0.6;
+      sampleCameraMotion();
+
+      if (performance.now() - lastMotionTime > 1500) {
+        targetX = Math.sin(t * 0.85) * 1.4;
+        targetY = Math.cos(t * 0.65) * 0.9;
+        if (!cameraActive) {
+          statusDiv.innerText = "Auto 3D režim aktivan";
+        }
       }
 
-      currentX += (targetX - currentX) * 0.12;
-      currentY += (targetY - currentY) * 0.12;
+      currentX += (targetX - currentX) * 0.1;
+      currentY += (targetY - currentY) * 0.1;
 
-      updateOffAxisProjection(currentX, currentY, 6.8);
+      updateOffAxisProjection(currentX, currentY, 7.2);
 
-      ring1.rotation.z = t * 0.4;
-      ring2.rotation.z = -t * 0.7;
-      holoGroup.position.z = Math.sin(t * 2.2) * 0.08;
+      if (crystalMesh) {
+        crystalMesh.rotation.y = t * 0.9;
+        crystalMesh.rotation.x = t * 0.45;
+      }
+      holoGroup.position.z = Math.sin(t * 2) * 0.08;
 
       renderer.render(scene, camera);
     }
@@ -548,9 +415,13 @@
       if (!isInitialized) {
         init3D();
       } else {
-        updateHologramContent();
+        buildSceneContent();
       }
-      initCameraTracking();
+      if (!isAnimating) {
+        isAnimating = true;
+        animate();
+      }
+      startCameraIfPossible();
       try {
         if ('wakeLock' in navigator) await navigator.wakeLock.request('screen');
       } catch (e) {}
