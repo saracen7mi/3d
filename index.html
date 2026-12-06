@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>3D HoloDisplay Pro V3 - Sensor Fusion</title>
+  <title>3D HoloDisplay - Photon Beam</title>
   <style>
     :root { --holo-color: #00f3ff; }
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -49,7 +49,7 @@
       border: none; padding: 15px; font-size: 15px; font-weight: bold; letter-spacing: 1px;
       border-radius: 30px; cursor: pointer; box-shadow: 0 0 25px var(--holo-color); text-transform: uppercase;
     }
-    #video-feed { display: none; }
+    #video-feed, #light-canvas { display: none; }
     #hud-status {
       position: fixed; bottom: 12px; left: 15px; font-size: 11px;
       color: rgba(255, 255, 255, 0.55); pointer-events: none; z-index: 5;
@@ -70,8 +70,8 @@
 
   <div id="ui-overlay">
     <div class="panel-box">
-      <h2>3D HoloDisplay V3</h2>
-      <p class="subtitle">Fuzija AI kamere i žiroskopa za duboku 3D iluziju na stolu ili u ruci.</p>
+      <h2>Photon HoloDisplay</h2>
+      <p class="subtitle">Svjetlosni snop i lebdeće čestice koje reaguju na svjetlo, kameru i žiroskop.</p>
 
       <div class="control-group">
         <label>Tekst holograma</label>
@@ -85,7 +85,7 @@
       </div>
 
       <div class="control-group">
-        <label>Boja projekcije</label>
+        <label>Boja snopa</label>
         <div class="color-picker">
           <div class="color-dot active" data-color="#00f3ff" style="background:#00f3ff; color:#00f3ff;"></div>
           <div class="color-dot" data-color="#00ff66" style="background:#00ff66; color:#00ff66;"></div>
@@ -95,12 +95,13 @@
         </div>
       </div>
 
-      <button id="start-btn">POKRENI 3D PROJEKCIJU</button>
+      <button id="start-btn">POKRENI SNOP</button>
     </div>
   </div>
 
   <video id="video-feed" autoplay playsinline muted></video>
-  <div id="sensor-badges">CAM: OFF | GYRO: OFF</div>
+  <canvas id="light-canvas" width="32" height="24"></canvas>
+  <div id="sensor-badges">CAM: OFF | GYRO: OFF | LUX: 0%</div>
   <div id="hud-status">Dodirni ekran za postavke</div>
   <div id="canvas-container"></div>
 
@@ -114,26 +115,29 @@
     const statusDiv = document.getElementById('hud-status');
     const sensorBadges = document.getElementById('sensor-badges');
     const videoElement = document.getElementById('video-feed');
+    const lightCanvas = document.getElementById('light-canvas');
+    const lightCtx = lightCanvas.getContext('2d');
 
     let selectedColor = '#00f3ff';
     let uploadedImage = null;
     let isInitialized = false;
 
-    // Senzori stanje
     let faceDetector = null;
     let camActive = false;
     let gyroActive = false;
     let lastVideoTime = -1;
     let lastFaceTime = 0;
 
-    // Koordinate pogleda (kombinacija kamere i žiroskopa)
+    let lightLevel = 0.25;
+    let smoothLight = 0.25;
+
     let camX = 0, camY = 0, camZ = 6.5;
     let gyroX = 0, gyroY = 0;
     let baseBeta = null, baseGamma = null;
     let smoothX = 0, smoothY = 0, smoothZ = 6.5;
 
     let scene, camera, renderer;
-    let chamberGroup, holoGroup, textGroup, logoMesh, ringOuter, ringInner, floorShadow, scanPlane, particles;
+    let chamberGroup, holoGroup, textGroup, logoMesh, coneMat, beamCoreMat, dustPoints, dustBasePos;
 
     const WIN_W = 2.6;
     const WIN_H = 4.6;
@@ -169,7 +173,8 @@
     });
 
     function updateBadges() {
-      sensorBadges.innerText = `CAM: ${camActive ? 'ON' : 'OFF'} | GYRO: ${gyroActive ? 'ON' : 'OFF'}`;
+      const luxPct = Math.round(smoothLight * 100);
+      sensorBadges.innerText = `CAM: ${camActive ? 'ON' : 'OFF'} | GYRO: ${gyroActive ? 'ON' : 'OFF'} | LUX: ${luxPct}%`;
     }
 
     function createTextTexture(text, color) {
@@ -180,7 +185,6 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       const label = (text || 'HOLOGRAM').toUpperCase();
-      // Dinamičko smanjivanje fonta za duže riječi da nikad ne prelaze ivicu
       const fontSize = label.length > 9 ? 82 : (label.length > 6 ? 98 : 115);
       ctx.font = `900 ${fontSize}px "Segoe UI", sans-serif`;
       ctx.textAlign = 'center';
@@ -203,26 +207,13 @@
       canvas.width = 512;
       canvas.height = 512;
       const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, 512, 512);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.shadowColor = color;
       ctx.shadowBlur = 25;
       const scale = Math.min(380 / img.width, 380 / img.height);
       const w = img.width * scale;
       const h = img.height * scale;
       ctx.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
-      return new THREE.CanvasTexture(canvas);
-    }
-
-    function createGlowShadowTexture(color) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 256;
-      canvas.height = 256;
-      const ctx = canvas.getContext('2d');
-      const grad = ctx.createRadialGradient(128, 128, 10, 128, 128, 120);
-      grad.addColorStop(0, color);
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 256, 256);
       return new THREE.CanvasTexture(canvas);
     }
 
@@ -241,7 +232,6 @@
       scene.add(chamberGroup);
       scene.add(holoGroup);
 
-      // Rezervna kontrola prstom
       window.addEventListener('touchmove', (e) => {
         if (e.touches.length > 0 && Date.now() - lastFaceTime > 1500) {
           const t = e.touches[0];
@@ -265,8 +255,8 @@
       const hexColor = new THREE.Color(selectedColor);
       const depth = 6.5;
 
-      // 1. DUBOKA HOLOGRAMSKA KOMORA (bez šipki, čista perspektiva)
-      const wallMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.32 });
+      // Mreža dubine
+      const wallMat = new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.25 });
       for (let z = 0; z >= -depth; z -= 1.3) {
         const rect = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(-WIN_W, -WIN_H, z), new THREE.Vector3(WIN_W, -WIN_H, z),
@@ -276,71 +266,48 @@
         chamberGroup.add(new THREE.Line(rect, wallMat));
       }
 
-      [[-WIN_W, -WIN_H], [WIN_W, -WIN_H], [WIN_W, WIN_H], [-WIN_W, WIN_H]].forEach(([x, y]) => {
-        const edge = new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(x, y, 0), new THREE.Vector3(x, y, -depth)
-        ]);
-        chamberGroup.add(new THREE.Line(edge, wallMat));
-      });
-
-      // Mreža na dnu komore
-      const backGrid = new THREE.GridHelper(WIN_W * 2, 10, hexColor, hexColor);
-      backGrid.rotation.x = Math.PI / 2;
-      backGrid.position.z = -depth;
-      backGrid.material.transparent = true;
-      backGrid.material.opacity = 0.22;
-      chamberGroup.add(backGrid);
-
-      // Svjetlosna sjena na dnu (daje mozgu referentnu tačku visine objekta)
-      const shadowTex = createGlowShadowTexture(selectedColor);
-      floorShadow = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.8, 3.8),
-        new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0.45, depthWrite: false })
-      );
-      floorShadow.position.z = -depth + 0.05;
-      chamberGroup.add(floorShadow);
-
-      // Kupa projekcije (svjetlosni snop iz dna komore prema tekstu)
-      const coneGeo = new THREE.CylinderGeometry(2.1, 0.45, depth + 0.6, 32, 1, true);
-      const coneMat = new THREE.MeshBasicMaterial({
-        color: hexColor, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false
+      // Foton snop (spoljašnja kupa + unutrašnje jezgro)
+      const coneGeo = new THREE.CylinderGeometry(2.3, 0.35, depth + 1.0, 36, 1, true);
+      coneMat = new THREE.MeshBasicMaterial({
+        color: hexColor, transparent: true, opacity: 0.10, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending
       });
       const cone = new THREE.Mesh(coneGeo, coneMat);
       cone.rotation.x = Math.PI / 2;
-      cone.position.z = -depth / 2 + 0.3;
+      cone.position.z = -depth / 2 + 0.4;
       chamberGroup.add(cone);
 
-      // Lebdeće 3D čestice po cijeloj dubini (od -6 do +1.2)
-      const pCount = 110;
-      const pPos = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount * 3; i += 3) {
-        pPos[i] = (Math.random() - 0.5) * (WIN_W * 1.8);
-        pPos[i + 1] = (Math.random() - 0.5) * (WIN_H * 1.8);
-        pPos[i + 2] = (Math.random() * (depth + 1.2)) - depth;
+      const coreGeo = new THREE.CylinderGeometry(1.1, 0.15, depth + 1.0, 24, 1, true);
+      beamCoreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0.06, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      const beamCore = new THREE.Mesh(coreGeo, beamCoreMat);
+      beamCore.rotation.x = Math.PI / 2;
+      beamCore.position.z = -depth / 2 + 0.4;
+      chamberGroup.add(beamCore);
+
+      // Čestice u snopu ("prašina u sunčevom zraku")
+      const count = 240;
+      const pos = new Float32Array(count * 3);
+      dustBasePos = new Float32Array(count * 3);
+      for (let i = 0; i < count * 3; i += 3) {
+        const x = (Math.random() - 0.5) * (WIN_W * 1.9);
+        const y = (Math.random() - 0.5) * (WIN_H * 1.9);
+        const z = (Math.random() * (depth + 1.2)) - depth;
+        pos[i] = dustBasePos[i] = x;
+        pos[i + 1] = dustBasePos[i + 1] = y;
+        pos[i + 2] = dustBasePos[i + 2] = z;
       }
       const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-      particles = new THREE.Points(pGeo, new THREE.PointsMaterial({
-        color: hexColor, size: 0.05, transparent: true, opacity: 0.65
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      dustPoints = new THREE.Points(pGeo, new THREE.PointsMaterial({
+        color: 0xffffff, size: 0.065, transparent: true, opacity: 0.75,
+        blending: THREE.AdditiveBlending, depthWrite: false
       }));
-      chamberGroup.add(particles);
+      chamberGroup.add(dustPoints);
 
-      // 2. HOLOGRAMSKI PRSTENOVI (lebde tik iznad stakla na Z = +0.35 i +0.55)
-      ringOuter = new THREE.Mesh(
-        new THREE.RingGeometry(1.75, 1.82, 64),
-        new THREE.MeshBasicMaterial({ color: hexColor, side: THREE.DoubleSide, transparent: true, opacity: 0.55 })
-      );
-      ringOuter.position.z = 0.35;
-      holoGroup.add(ringOuter);
-
-      ringInner = new THREE.Mesh(
-        new THREE.RingGeometry(1.42, 1.47, 48, 1, 0, Math.PI * 1.35),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.5 })
-      );
-      ringInner.position.z = 0.55;
-      holoGroup.add(ringInner);
-
-      // 3. LOGO (ako je odabran)
+      // Logo (ako je odabran)
       if (uploadedImage) {
         const lTex = createLogoTexture(uploadedImage, selectedColor);
         logoMesh = new THREE.Mesh(
@@ -353,37 +320,35 @@
         logoMesh = null;
       }
 
-      // 4. VIŠESLOJNI 3D TEKST (na Z = +0.85 do +1.15 -> ne izlazi van ivica ekrana!)
+      // Višeslojni 3D tekst u snopu
       textGroup = new THREE.Group();
       const textTex = createTextTexture(textInput.value.trim(), selectedColor);
       const planeGeo = new THREE.PlaneGeometry(3.6, 0.9);
-
       const layerCount = 7;
       for (let i = 0; i < layerCount; i++) {
         const isFront = i === layerCount - 1;
         const mat = new THREE.MeshBasicMaterial({
-          map: textTex,
-          transparent: true,
-          opacity: isFront ? 1.0 : 0.16,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-          blending: THREE.AdditiveBlending
+          map: textTex, transparent: true, opacity: isFront ? 1.0 : 0.16,
+          side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
         });
         const layer = new THREE.Mesh(planeGeo, mat);
         layer.position.z = 0.8 + (i * 0.05);
         textGroup.add(layer);
       }
-
-      // Skenirajuća laserska linija preko teksta
-      scanPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.7, 0.04),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending })
-      );
-      scanPlane.position.z = 1.18;
-      textGroup.add(scanPlane);
-
       textGroup.position.y = uploadedImage ? -0.85 : 0;
       holoGroup.add(textGroup);
+    }
+
+    function sampleLightFromCamera() {
+      if (!camActive || videoElement.readyState < 2) return;
+      lightCtx.drawImage(videoElement, 0, 0, lightCanvas.width, lightCanvas.height);
+      const data = lightCtx.getImageData(0, 0, lightCanvas.width, lightCanvas.height).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+      }
+      const avg = sum / (data.length / 4) / 255;
+      lightLevel = Math.max(0.1, Math.min(1.0, avg * 1.4));
     }
 
     function updateOffAxisCamera(eyeX, eyeY, eyeZ) {
@@ -402,7 +367,6 @@
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
 
-    // Aktivacija žiroskopa / orijentacije telefona
     async function initGyroscope() {
       try {
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
@@ -416,12 +380,8 @@
             baseGamma = e.gamma;
           }
           gyroActive = true;
-          updateBadges();
-
-          // Razlika u odnosu na početni položaj telefona
           const dGamma = Math.max(-35, Math.min(35, e.gamma - baseGamma));
           const dBeta = Math.max(-35, Math.min(35, e.beta - baseBeta));
-
           gyroX = (dGamma / 35) * 4.5;
           gyroY = -(dBeta / 35) * 5.5;
         });
@@ -430,7 +390,7 @@
 
     async function initFaceDetection() {
       try {
-        statusDiv.innerText = "Pokrećem senzore i AI kameru...";
+        statusDiv.innerText = "Pokrećem svjetlosni senzor, kameru i žiroskop...";
         const vision = await window.MPVision.FilesetResolver.forVisionTasks(
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm"
         );
@@ -448,8 +408,7 @@
         videoElement.srcObject = stream;
         await videoElement.play();
         camActive = true;
-        updateBadges();
-        statusDiv.innerText = "Senzori aktivni (Kamera + Žiroskop)";
+        statusDiv.innerText = "Snop aktivan — usmjeri svjetlo ili pomjeri glavu";
       } catch (err) {
         statusDiv.innerText = "Kamera blokirana — koristi se žiroskop / dodir";
       }
@@ -459,7 +418,6 @@
       if (faceDetector && videoElement.readyState >= 2 && videoElement.currentTime !== lastVideoTime) {
         lastVideoTime = videoElement.currentTime;
         const result = faceDetector.detectForVideo(videoElement, performance.now());
-
         if (result.detections && result.detections.length > 0) {
           let best = result.detections[0];
           let maxArea = 0;
@@ -467,17 +425,14 @@
             const area = d.boundingBox.width * d.boundingBox.height;
             if (area > maxArea) { maxArea = area; best = d; }
           });
-
           const vw = videoElement.videoWidth || 640;
           const vh = videoElement.videoHeight || 480;
           const cx = (best.boundingBox.originX + best.boundingBox.width / 2) / vw;
           const cy = (best.boundingBox.originY + best.boundingBox.height / 2) / vh;
           const faceRatio = best.boundingBox.width / vw;
-
           camX = (0.5 - cx) * 7.5;
           camY = (0.5 - cy) * 9.0;
           camZ = Math.max(4.2, Math.min(9.0, 1.5 / Math.max(0.08, faceRatio)));
-
           lastFaceTime = Date.now();
         }
       }
@@ -486,15 +441,32 @@
     function animate() {
       requestAnimationFrame(animate);
       detectFaceLoop();
+      sampleLightFromCamera();
 
       const time = Date.now() * 0.002;
+      smoothLight += (lightLevel - smoothLight) * 0.08;
+      updateBadges();
 
-      // Kombinacija kamere i žiroskopa (Sensor Fusion)
+      if (coneMat) coneMat.opacity = 0.06 + smoothLight * 0.18;
+      if (beamCoreMat) beamCoreMat.opacity = 0.03 + smoothLight * 0.12;
+      if (dustPoints) dustPoints.material.opacity = 0.4 + smoothLight * 0.55;
+
+      // Lebdenje čestica u snopu
+      if (dustPoints && dustBasePos) {
+        const arr = dustPoints.geometry.attributes.position.array;
+        const speedFactor = 0.6 + smoothLight * 1.8;
+        for (let i = 0; i < arr.length; i += 3) {
+          arr[i] = dustBasePos[i] + Math.sin(time * speedFactor + i) * 0.18;
+          arr[i + 1] = dustBasePos[i + 1] + Math.cos(time * 0.8 * speedFactor + i) * 0.18;
+          arr[i + 2] = dustBasePos[i + 2] + Math.sin(time * 0.5 * speedFactor + i) * 0.25;
+        }
+        dustPoints.geometry.attributes.position.needsUpdate = true;
+      }
+
       let targetX = camX + gyroX * 0.65;
       let targetY = camY + gyroY * 0.65;
       let targetZ = camZ;
 
-      // Ako nema ni kamere ni pomjeranja žiroskopa -> blagi idle pokret
       if (!camActive && !gyroActive) {
         targetX = Math.sin(time * 0.8) * 1.4;
         targetY = Math.cos(time * 0.6) * 1.8;
@@ -506,23 +478,11 @@
 
       updateOffAxisCamera(smoothX, smoothY, smoothZ);
 
-      // KLJUČNO: Čuvamo hologram unutar vidnog polja ekrana da se nikad ne sakrije iza ivice!
       if (holoGroup) {
-        // Blagi kompenzacijski pomak ka centru kad se glava puno pomjeri u stranu
         holoGroup.position.x = smoothX * 0.22;
         holoGroup.position.y = smoothY * 0.22 + Math.sin(time * 1.5) * 0.08;
-        // Suptilno zakretanje slova prema gledaocu
         holoGroup.rotation.y = smoothX * 0.06;
         holoGroup.rotation.x = -smoothY * 0.05;
-      }
-
-      if (ringOuter) ringOuter.rotation.z = time * 0.4;
-      if (ringInner) ringInner.rotation.z = -time * 0.75;
-      if (scanPlane) scanPlane.position.y = Math.sin(time * 2.4) * 0.42;
-
-      if (floorShadow && holoGroup) {
-        floorShadow.position.x = holoGroup.position.x * 0.8;
-        floorShadow.position.y = holoGroup.position.y * 0.8;
       }
 
       renderer.render(scene, camera);
