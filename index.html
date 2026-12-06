@@ -221,12 +221,13 @@
       const targetMat = new THREE.MeshBasicMaterial({ map: targetTex, transparent: true, side: THREE.DoubleSide });
       const stickMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 });
 
+      // Jače izbačene mete ispred ekrana (zEnd do +3.1) uz zadržanu veličinu (size)
       const targetsData = [
-        { x: -1.1, y: 2.2, zStart: -depth, zEnd: 2.2, size: 0.6 },
-        { x: 1.1, y: 2.0, zStart: -depth, zEnd: 1.8, size: 0.55 },
-        { x: -1.0, y: -2.1, zStart: -depth, zEnd: 2.0, size: 0.6 },
-        { x: 1.1, y: -2.2, zStart: -depth, zEnd: 2.4, size: 0.65 },
-        { x: 0.0, y: 2.9, zStart: -4.0, zEnd: 1.4, size: 0.5 }
+        { x: -1.1, y: 2.2, zStart: -depth, zEnd: 2.8, size: 0.6 },
+        { x: 1.1, y: 2.0, zStart: -depth, zEnd: 2.4, size: 0.55 },
+        { x: -1.0, y: -2.1, zStart: -depth, zEnd: 2.6, size: 0.6 },
+        { x: 1.1, y: -2.2, zStart: -depth, zEnd: 3.1, size: 0.65 },
+        { x: 0.0, y: 2.9, zStart: -4.0, zEnd: 2.0, size: 0.5 }
       ];
 
       targetsData.forEach(t => {
@@ -241,6 +242,7 @@
         worldGroup.add(disc);
       });
 
+      // Jače izbačen višeslojni tekst ispred ekrana (od z = 2.65 do 3.15) uz istu veličinu ravni
       textGroup = new THREE.Group();
       const textTex = createTextTexture(textInput.value.trim(), selectedColor);
       const textMat = new THREE.MeshBasicMaterial({
@@ -250,14 +252,14 @@
       const planeGeo = new THREE.PlaneGeometry(3.8, 0.95);
       for (let i = 0; i < 6; i++) {
         const layer = new THREE.Mesh(planeGeo, textMat);
-        layer.position.z = 2.0 + (i * 0.08);
+        layer.position.z = 2.65 + (i * 0.10);
         textGroup.add(layer);
       }
 
       [[-1.5, 0], [1.5, 0]].forEach(([lx, ly]) => {
         const beamGeo = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(lx, ly, -depth),
-          new THREE.Vector3(lx, ly, 2.0)
+          new THREE.Vector3(lx, ly, 2.65)
         ]);
         worldGroup.add(new THREE.Line(beamGeo, new THREE.LineBasicMaterial({ color: hexColor, transparent: true, opacity: 0.4 })));
       });
